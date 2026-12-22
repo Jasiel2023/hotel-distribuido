@@ -10,3 +10,12 @@ target/
 # Local environment files
 .env
 !.env.example
+
+# Frontend dependencies and build output
+frontend/node_modules/
+frontend/dist/
+
+# Docker build context
+.git/
+*/target/
+frontend/node_modules/

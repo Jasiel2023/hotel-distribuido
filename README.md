@@ -29,10 +29,19 @@ docker compose up -d
 
 3. Ejecutar cada aplicacion desde su IDE o con `java -jar` usando los JAR generados.
 
+Para levantar tambien las aplicaciones y el frontend dentro de Docker:
+
+```bash
+docker compose up --build
+```
+
+El frontend queda disponible en `http://localhost:3000` y publica las llamadas `/api` a traves del gateway.
+
 ## Puertos
 
 | Componente | Puerto |
 | --- | ---: |
+| Frontend | 3000 |
 | API Gateway | 8080 |
 | Usuario | 8081 |
 | Habitacion | 8082 |
@@ -65,4 +74,4 @@ La base de compilacion e infraestructura esta lista, pero aun deben implementars
 - integracion de los algoritmos de sincronizacion, exclusion mutua, eleccion de lider y tolerancia bizantina;
 - pruebas de concurrencia, fallos de nodos, idempotencia y observabilidad.
 
-El `docker-compose.yml` levanta solo infraestructura. Los microservicios se ejecutan desde el IDE para facilitar el desarrollo; para una ejecucion completamente contenerizada todavia hay que agregar un Dockerfile y una imagen por servicio.
+El `docker-compose.yml` permite levantar infraestructura, microservicios y frontend. Para desarrollo rapido tambien es posible levantar solo la infraestructura y ejecutar los microservicios desde el IDE.
