@@ -1,0 +1,88 @@
+services:
+  postgres-usuarios:
+    image: postgres:16-alpine
+    container_name: hotel-postgres-usuarios
+    environment:
+      POSTGRES_DB: usuarios_db
+      POSTGRES_USER: hotel
+      POSTGRES_PASSWORD: hotel_dev
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-usuarios-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hotel -d usuarios_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  postgres-habitaciones:
+    image: postgres:16-alpine
+    container_name: hotel-postgres-habitaciones
+    environment:
+      POSTGRES_DB: habitaciones_db
+      POSTGRES_USER: hotel
+      POSTGRES_PASSWORD: hotel_dev
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres-habitaciones-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hotel -d habitaciones_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  postgres-reservas:
+    image: postgres:16-alpine
+    container_name: hotel-postgres-reservas
+    environment:
+      POSTGRES_DB: reservas_db
+      POSTGRES_USER: hotel
+      POSTGRES_PASSWORD: hotel_dev
+    ports:
+      - "5435:5432"
+    volumes:
+      - postgres-reservas-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hotel -d reservas_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: hotel-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: hotel-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: hotel
+      RABBITMQ_DEFAULT_PASS: hotel_dev
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres-usuarios-data:
+  postgres-habitaciones-data:
+  postgres-reservas-data:
+  redis-data:
+  rabbitmq-data:

@@ -1,0 +1,12 @@
+# Maven output
+target/
+*/target/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+
+# Local environment files
+.env
+!.env.example
