@@ -80,6 +80,87 @@ services:
       timeout: 5s
       retries: 10
 
+  usuario-servicio:
+    build:
+      context: .
+      dockerfile: usuario-servicio/Dockerfile
+    container_name: hotel-usuario-servicio
+    environment:
+      SERVER_PORT: 8081
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-usuarios:5432/usuarios_db
+      SPRING_DATASOURCE_USERNAME: hotel
+      SPRING_DATASOURCE_PASSWORD: hotel_dev
+    depends_on:
+      postgres-usuarios:
+        condition: service_healthy
+
+  habitacion-servicio:
+    build:
+      context: .
+      dockerfile: habitacion-servicio/Dockerfile
+    container_name: hotel-habitacion-servicio
+    environment:
+      SERVER_PORT: 8082
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-habitaciones:5432/habitaciones_db
+      SPRING_DATASOURCE_USERNAME: hotel
+      SPRING_DATASOURCE_PASSWORD: hotel_dev
+    depends_on:
+      postgres-habitaciones:
+        condition: service_healthy
+
+  reserva-servicio:
+    build:
+      context: .
+      dockerfile: reserva-servicio/Dockerfile
+    container_name: hotel-reserva-servicio
+    environment:
+      SERVER_PORT: 8083
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-reservas:5432/reservas_db
+      SPRING_DATASOURCE_USERNAME: hotel
+      SPRING_DATASOURCE_PASSWORD: hotel_dev
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: hotel
+      SPRING_RABBITMQ_PASSWORD: hotel_dev
+    depends_on:
+      postgres-reservas:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    container_name: hotel-api-gateway
+    environment:
+      SERVER_PORT: 8080
+      USUARIO_SERVICE_URL: http://usuario-servicio:8081
+      HABITACION_SERVICE_URL: http://habitacion-servicio:8082
+      RESERVA_SERVICE_URL: http://reserva-servicio:8083
+    ports:
+      - "8080:8080"
+    depends_on:
+      usuario-servicio:
+        condition: service_started
+      habitacion-servicio:
+        condition: service_started
+      reserva-servicio:
+        condition: service_started
+
+  frontend:
+    build: ./frontend
+    container_name: hotel-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      api-gateway:
+        condition: service_started
+
 volumes:
   postgres-usuarios-data:
   postgres-habitaciones-data:
