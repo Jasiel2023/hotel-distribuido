@@ -1,0 +1,4 @@
+INSERT INTO roles (nombre) VALUES
+    ('CLIENTE'),
+    ('RECEPCIONISTA'),
+    ('ADMINISTRADOR');
