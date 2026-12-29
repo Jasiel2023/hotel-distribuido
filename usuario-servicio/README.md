@@ -1,8 +1,9 @@
-# Usuarios: persistencia, servicios de dominio y emision JWT
+# Usuarios: persistencia, servicios de dominio y JWT
 
 Este modulo contiene las entidades `Usuario`, `Cuenta` y `Rol`, sus repositorios, migraciones
-PostgreSQL, DTO, `UsuarioService` y `AuthService`. **No dispone de endpoints ni de
-autenticacion HTTP o validacion REST de JWT.**
+PostgreSQL, DTO, `UsuarioService`, `AuthService` y un filtro Resource Server para JWT entrantes.
+**No dispone de controladores HTTP, ni siquiera de login:** `POST /api/auth/login` permanece
+cerrado hasta que se implemente su controlador definitivo.
 No hay cuentas ni credenciales iniciales: la segunda migracion inserta solo tres roles.
 
 `UsuarioService.crearUsuario` recibe una clave sin procesar, exige un administrador activo y la
@@ -58,13 +59,32 @@ otros microservicios necesitan una politica explicita de revocacion. El Gateway 
 la misma clave externa; las pruebas actuales replican su decodificador, no lo arrancan.
 
 `IdentidadAutenticada` no verifica una firma ni certifica la procedencia de su UUID: es el
-contrato para un futuro adaptador JWT, que debe validar firma, emisor, audiencia y expiracion,
-construir el actor desde el `sub` verificado, y volver a comprobar rol, estado y titularidad en
-el servicio. **Nunca construirlo desde un identificador recibido en un DTO**.
-En esta entrega no hay adaptador de entrada y, por tanto, tampoco una ruta publica para ejecutar
-las operaciones. El aprovisionamiento seguro del primer administrador requiere una decision
+contrato consumido por `IdentidadJwtAdapter`, que lee el `JwtAuthenticationToken` instalado por
+Spring Security despues de validar firma, emisor, audiencia y tiempo. El adaptador nunca toma
+el actor de un DTO, parametro o cabecera (`X-User-Id` no tiene autoridad). El filtro permite
+autenticar `/api/usuarios/**` y deniega las demas rutas por defecto; **todavia no hay ningun
+controlador de negocio**. La autenticacion del filtro no sustituye los controles de estado,
+rol y titularidad de `UsuarioService`: un JWT ya emitido puede seguir siendo valido tras una
+revocacion, pero las operaciones que usen el servicio volveran a consultar PostgreSQL.
+El aprovisionamiento seguro del primer administrador requiere una decision
 posterior; el servicio no ofrece un atajo para crearlo sin autorizacion. Cambiar correo, cambiar
-clave y validar JWT de entrada quedan fuera de este alcance. Los bloqueos no revocan JWT emitidos.
+clave y emitir refresh tokens quedan fuera de este alcance. Los bloqueos no revocan JWT emitidos.
+
+`JwtConfig` acepta solo HS256 con `JWT_SECRET` externa (sin secreto por defecto). Ademas del
+validador temporal y de `iss` de Spring, exige `aud` configurada, `iat` y `exp` presentes y
+coherentes, `sub` UUID canonico y `roles` no vacio con nombres permitidos sin prefijo `ROLE_`.
+La expiracion se comprueba sin tolerancia adicional al instante actual; `iat` admite hasta 60 s
+de desajuste futuro. Las respuestas 401/403 son JSON sin tokens ni detalles de firma. El Gateway
+en otra rama usa el mismo contrato HS256/`iss`/`aud` y el claim `roles`, pero debe configurarse
+con la misma clave externa: su clave de desarrollo no sirve para despliegue seguro. El servicio
+exige mas claims que el Gateway actual; no se altero su codigo.
+
+**Pendiente antes de exponer login:** limitacion distribuida de intentos para dos o mas instancias.
+Una opcion es Redis compartido con contadores atomicos y TTL por cuenta normalizada e IP confiable
+del Gateway; evitar correo en claro en claves/logs (usar identificador opaco con clave separada),
+aplicar el mismo presupuesto a correos inexistentes, acotar ventanas y definir politica ante
+caida de Redis y cabeceras de origen no confiables. No se implementa Redis ni infraestructura
+en esta entrega; BCrypt ficticio mitiga tiempos, no frena fuerza bruta distribuida.
 
 ## Migraciones y bases existentes
 
@@ -90,6 +110,8 @@ crea infraestructura automaticamente. Usar Java 21 para compilar.
 La prueba de contexto y las integraciones de autenticacion requieren ademas `JWT_SECRET`
 externa de 32 bytes o mas. Las pruebas de `AuthService` usan la misma base aislada y se
 revierten al terminar; las pruebas unitarias de configuracion no necesitan PostgreSQL.
+Las pruebas HTTP del Resource Server registran endpoints **solo en su contexto de prueba**;
+crean y limpian exclusivamente sus propias cuentas en transacciones confirmadas.
 
 Las pruebas de negocio crean administradores con credenciales aleatorias solo en la base de
 pruebas; no se crean cuentas predeterminadas en la aplicacion. Las pruebas normales se revierten

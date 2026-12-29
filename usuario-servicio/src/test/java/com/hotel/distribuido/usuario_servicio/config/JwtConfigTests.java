@@ -60,4 +60,23 @@ class JwtConfigTests {
         assertThrows(IllegalStateException.class, () -> configuracion.jwtEncoder("demasiado-corta"));
         assertThrows(IllegalStateException.class, () -> configuracion.jwtEncoder("á".repeat(15)));
     }
+
+    @Test
+    void decodificadorTambienFallaSinClaveOConClaveDebil() {
+        JwtConfig configuracion = new JwtConfig();
+        assertThrows(IllegalStateException.class,
+                () -> configuracion.jwtDecoder(null, "hotel-distribuido", "hotel-api"));
+        assertThrows(IllegalStateException.class,
+                () -> configuracion.jwtDecoder("clave-corta", "hotel-distribuido", "hotel-api"));
+    }
+
+    @Test
+    void decodificadorRequiereEmisorYAudiencia() {
+        JwtConfig configuracion = new JwtConfig();
+        String secretoLocalSoloParaPrueba = "suficientes-caracteres-para-la-prueba-de-configuracion";
+        assertThrows(IllegalStateException.class,
+                () -> configuracion.jwtDecoder(secretoLocalSoloParaPrueba, "", "hotel-api"));
+        assertThrows(IllegalStateException.class,
+                () -> configuracion.jwtDecoder(secretoLocalSoloParaPrueba, "hotel-distribuido", ""));
+    }
 }

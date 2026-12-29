@@ -15,6 +15,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.test.context.ContextConfiguration;
@@ -50,6 +51,7 @@ class AuthServiceAlternateClaimsTests {
     @Autowired private UsuarioRepository usuarios;
     @Autowired private RolRepository roles;
     @Autowired private PasswordEncoder codificador;
+    @Autowired private JwtDecoder jwtDecoder;
 
     @Test
     void propiedadesAlternativasFirmanClaimsQueAceptaSoloElValidadorCorrespondiente() {
@@ -61,6 +63,7 @@ class AuthServiceAlternateClaimsTests {
         usuarios.saveAndFlush(usuario);
 
         String token = auth.login(new LoginRequest(correo, clave)).accessToken();
+        assertEquals(usuario.getId().toString(), jwtDecoder.decode(token).getSubject());
         var aceptado = decoder("hotel-pruebas-alternativo", "api-pruebas-alternativa").decode(token);
         assertEquals(usuario.getId().toString(), aceptado.getSubject());
         assertEquals("hotel-pruebas-alternativo", aceptado.getClaimAsString("iss"));
