@@ -17,5 +17,16 @@ public interface CuentaRepository extends JpaRepository<Cuenta, UUID> {
 
     Optional<Cuenta> findByCorreo(String correo);
 
+    // Escalares: no deja una Cuenta antigua gestionada antes de tomar el bloqueo.
+    @Query("select c.id as cuentaId, c.usuario.id as usuarioId, c.claveHash as claveHash "
+            + "from Cuenta c where c.correo = :correo")
+    Optional<CredencialesLogin> buscarCredencialesPorCorreo(@Param("correo") String correo);
+
+    interface CredencialesLogin {
+        UUID getCuentaId();
+        UUID getUsuarioId();
+        String getClaveHash();
+    }
+
     boolean existsByCorreo(String correo);
 }

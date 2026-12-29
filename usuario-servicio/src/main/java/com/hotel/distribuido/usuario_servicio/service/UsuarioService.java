@@ -1,5 +1,6 @@
 package com.hotel.distribuido.usuario_servicio.service;
 
+import com.hotel.distribuido.usuario_servicio.config.PasswordConfig;
 import com.hotel.distribuido.usuario_servicio.dto.ActualizarPerfilRequest;
 import com.hotel.distribuido.usuario_servicio.dto.ActualizarUsuarioAdminRequest;
 import com.hotel.distribuido.usuario_servicio.dto.CambiarEstadoCuentaRequest;
@@ -165,7 +166,8 @@ public class UsuarioService {
     }
 
     private void validarClave(String clave) {
-        if (clave == null || clave.length() < 12 || clave.getBytes(StandardCharsets.UTF_8).length > 72
+        if (clave == null || clave.length() < 12
+                || clave.getBytes(StandardCharsets.UTF_8).length > PasswordConfig.BCRYPT_MAX_BYTES
                 || Cuenta.tieneFormatoBcrypt(clave)) {
             throw error(CodigoError.DATOS_INVALIDOS, "La clave no cumple la politica de claves sin procesar");
         }

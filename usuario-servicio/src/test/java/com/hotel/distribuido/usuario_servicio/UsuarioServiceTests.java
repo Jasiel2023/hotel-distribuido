@@ -94,6 +94,20 @@ class UsuarioServiceTests {
     }
 
     @Test
+    void altaAcepta72BytesYRechazaElSufijo() {
+        String claveLimite = "p".repeat(72);
+        UsuarioResponse creado = servicio.crearUsuario(admin,
+                new CrearUsuarioRequest("Ana", "Paz", null, "limite@ejemplo.test",
+                        claveLimite, NombreRol.CLIENTE));
+        assertTrue(codificador.matches(claveLimite, cuentas.findByCorreo(creado.correo())
+                .orElseThrow().getClaveHash()));
+        assertError(CodigoError.DATOS_INVALIDOS,
+                () -> servicio.crearUsuario(admin,
+                        new CrearUsuarioRequest("Ana", "Paz", null, "sobre-limite@ejemplo.test",
+                                claveLimite + "x", NombreRol.CLIENTE)));
+    }
+
+    @Test
     void listaConsultaRolesYRespetaTitularidad() {
         UsuarioResponse cliente = crear(NombreRol.CLIENTE, "cliente-uno@ejemplo.test", null);
         IdentidadAutenticada actorCliente = new IdentidadAutenticada(cliente.id());
