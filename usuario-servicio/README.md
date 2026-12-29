@@ -80,12 +80,37 @@ en otra rama usa el mismo contrato HS256/`iss`/`aud` y el claim `roles`, pero de
 con la misma clave externa: su clave de desarrollo no sirve para despliegue seguro. El servicio
 exige mas claims que el Gateway actual; no se altero su codigo.
 
-**Pendiente antes de exponer login:** limitacion distribuida de intentos para dos o mas instancias.
-Una opcion es Redis compartido con contadores atomicos y TTL por cuenta normalizada e IP confiable
-del Gateway; evitar correo en claro en claves/logs (usar identificador opaco con clave separada),
-aplicar el mismo presupuesto a correos inexistentes, acotar ventanas y definir politica ante
-caida de Redis y cabeceras de origen no confiables. No se implementa Redis ni infraestructura
-en esta entrega; BCrypt ficticio mitiga tiempos, no frena fuerza bruta distribuida.
+## Limitacion distribuida de intentos (sin login HTTP)
+
+`LoginLimitadoService.login(request, origen)` reserva dos presupuestos Redis **antes** de invocar
+`AuthService.login`: por par correo normalizado-origen y por origen, incluidos intentos exitosos,
+erroneos y correos inexistentes. Inicialmente son 5 con reposicion de uno por minuto y 60 con
+reposicion de uno cada cinco segundos. Un script Lua usa `TIME` de Redis y consume ambos solo
+si hay presupuesto en los dos; rechazos no consumen ni extienden TTL. El TTL se deriva de la
+capacidad y la reposicion. No se usan contadores locales ni se reintenta una operacion de Redis
+de resultado ambiguo. Los errores de Redis cierran la autenticacion sin emitir JWT; el agotamiento
+devuelve internamente `CuotaLoginAgotadaException` con milisegundos de espera. No hay endpoint
+HTTP ni codigos 429/503 HTTP en esta entrega.
+
+Las claves Redis llevan HMAC-SHA256 de correo/origen, no datos personales en texto claro.
+Configurar `LOGIN_RATE_LIMIT_HMAC_SECRET` externo, aleatorio, de al menos 32 bytes UTF-8 y
+**distinto** de `JWT_SECRET`, mas `SPRING_DATA_REDIS_HOST` y `SPRING_DATA_REDIS_PORT`. Ajustar
+`LOGIN_RATE_LIMIT_PAIR_CAPACITY`, `LOGIN_RATE_LIMIT_PAIR_REFILL`,
+`LOGIN_RATE_LIMIT_ORIGIN_CAPACITY`, `LOGIN_RATE_LIMIT_ORIGIN_REFILL` y tiempos de conexion/comando
+`SPRING_DATA_REDIS_CONNECT_TIMEOUT` y `SPRING_DATA_REDIS_TIMEOUT` segun la carga. El Redis del
+Compose existe, pero `usuario-servicio` no recibe aun esas variables por Compose; hay que
+proporcionarlas externamente para ejecutar el modulo. No usar el Redis compartido de otros
+servicios como entorno de pruebas.
+
+`OrigenConfiable` solo puede construirse desde el paquete de seguridad por un futuro adaptador
+que acredite el origen: **no** tomar `X-Forwarded-For`, `X-Real-IP` ni `remoteAddr` del Gateway
+como IP individual de cliente sin contrato de proxy confiable. No existe origen por defecto y
+la futura ruta HTTP debe permanecer cerrada hasta acordar esa frontera. El futuro controlador
+debe usar exclusivamente `LoginLimitadoService`, nunca llamar directamente a `AuthService.login`.
+No hay bloqueo global por cuenta: un atacante de otra IP no puede bloquear por completo una
+cuenta; ataques desde multiples IP o usuarios detras de NAT requieren vigilancia y calibracion.
+La caida de Redis prioriza seguridad sobre disponibilidad, y perdida de datos Redis puede
+reiniciar presupuestos; persistencia y alta disponibilidad quedan pendientes de infraestructura.
 
 ## Rutas de usuarios
 
@@ -140,6 +165,11 @@ Las pruebas HTTP del Resource Server registran endpoints adicionales **solo en s
 de prueba**; junto con las pruebas REST crean y limpian exclusivamente sus propias cuentas
 en transacciones confirmadas. Las pruebas REST exigen PostgreSQL de pruebas identificado
 por `TestDatabaseGuard`: si no se configura, `verify` falla en vez de omitirlas.
+
+Las pruebas del limitador exigen ademas `USUARIO_TEST_REDIS_HOST=127.0.0.1`,
+`USUARIO_TEST_REDIS_PORT` y `USUARIO_TEST_REDIS_ID`: `TestRedisGuard` exige una instancia
+aislada en loopback con la clave `hotel:usuario:test:identity` igual al ID esperado antes
+de crear cuotas. No ejecutarlas contra el Redis de otros servicios ni omitirlas en CI.
 
 Las pruebas de negocio crean administradores con credenciales aleatorias solo en la base de
 pruebas; no se crean cuentas predeterminadas en la aplicacion. Las pruebas normales se revierten
