@@ -142,6 +142,7 @@ services:
       USUARIO_SERVICE_URL: http://usuario-servicio:8081
       HABITACION_SERVICE_URL: http://habitacion-servicio:8082
       RESERVA_SERVICE_URL: http://reserva-servicio:8083
+      SUCURSAL_SERVICE_URL: http://habitacion-servicio:8082
     ports:
       - "8080:8080"
     depends_on:
