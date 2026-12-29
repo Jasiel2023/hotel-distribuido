@@ -1,9 +1,9 @@
-# Usuarios: persistencia, servicios de dominio y JWT
+# Usuarios: persistencia, servicios de dominio y API REST
 
 Este modulo contiene las entidades `Usuario`, `Cuenta` y `Rol`, sus repositorios, migraciones
-PostgreSQL, DTO, `UsuarioService`, `AuthService` y un filtro Resource Server para JWT entrantes.
-**No dispone de controladores HTTP, ni siquiera de login:** `POST /api/auth/login` permanece
-cerrado hasta que se implemente su controlador definitivo.
+PostgreSQL, DTO, `UsuarioService`, `AuthService`, validacion JWT entrante y controladores REST
+de usuarios. **No dispone de login HTTP:** `POST /api/auth/login` permanece cerrado hasta que
+se implemente su controlador definitivo; tampoco hay autorregistro ni bootstrap administrativo.
 No hay cuentas ni credenciales iniciales: la segunda migracion inserta solo tres roles.
 
 `UsuarioService.crearUsuario` recibe una clave sin procesar, exige un administrador activo y la
@@ -62,8 +62,9 @@ la misma clave externa; las pruebas actuales replican su decodificador, no lo ar
 contrato consumido por `IdentidadJwtAdapter`, que lee el `JwtAuthenticationToken` instalado por
 Spring Security despues de validar firma, emisor, audiencia y tiempo. El adaptador nunca toma
 el actor de un DTO, parametro o cabecera (`X-User-Id` no tiene autoridad). El filtro permite
-autenticar `/api/usuarios/**` y deniega las demas rutas por defecto; **todavia no hay ningun
-controlador de negocio**. La autenticacion del filtro no sustituye los controles de estado,
+autenticar `/api/usuarios/**` y deniega las demas rutas por defecto. `UsuarioController`
+delega en `UsuarioService` y no confia en el rol del token para autorizar operaciones.
+La autenticacion del filtro no sustituye los controles de estado,
 rol y titularidad de `UsuarioService`: un JWT ya emitido puede seguir siendo valido tras una
 revocacion, pero las operaciones que usen el servicio volveran a consultar PostgreSQL.
 El aprovisionamiento seguro del primer administrador requiere una decision
@@ -85,6 +86,31 @@ del Gateway; evitar correo en claro en claves/logs (usar identificador opaco con
 aplicar el mismo presupuesto a correos inexistentes, acotar ventanas y definir politica ante
 caida de Redis y cabeceras de origen no confiables. No se implementa Redis ni infraestructura
 en esta entrega; BCrypt ficticio mitiga tiempos, no frena fuerza bruta distribuida.
+
+## Rutas de usuarios
+
+Todas requieren un JWT valido. El actor se toma solo del principal validado; el servicio
+comprueba en PostgreSQL estado, rol y titularidad. No hay rutas para cambio de clave o correo.
+
+| Metodo | Ruta | Operacion |
+| --- | --- | --- |
+| GET | `/api/usuarios/me` | Perfil propio activo |
+| PATCH | `/api/usuarios/me` | Editar perfil propio, con `version` |
+| GET | `/api/usuarios/{id}` | Propio o cualquier usuario si es administrador |
+| GET | `/api/usuarios` | Administrador; `page` (desde 0) y `size` (1-100, defecto 20) |
+| POST | `/api/usuarios` | Administrador; `201`, `Location: /api/usuarios/{id}` |
+| PATCH | `/api/usuarios/{id}` | Administrador; datos del usuario con `version` |
+| PATCH | `/api/usuarios/{id}/rol` | Administrador; `rol` y `version` |
+| PATCH | `/api/usuarios/{id}/estado` | Administrador; `estado` y `versionCuenta` |
+
+Los DTO de entrada usan Jakarta Validation; la politica de clave de hasta 72 bytes UTF-8,
+unicidad y versionado se conservan en `UsuarioService`. Nunca se serializa `claveHash` en
+`UsuarioResponse`. Los errores devuelven `{status,error,message,path}`: 400 para entrada
+invalida, 401 para Bearer ausente/invalido, 403 para permisos insuficientes, 404 para
+usuario/ruta inexistente, 405 para metodo no permitido (con `Allow`), 409 para duplicados,
+version obsoleta o ultimo administrador y 415 para contenido no soportado. Los 500 devuelven
+un mensaje generico; la excepcion se registra en el servidor, sin incluir detalles de SQL ni
+secretos en la respuesta. No se habilita registro ni login HTTP.
 
 ## Migraciones y bases existentes
 
@@ -110,8 +136,10 @@ crea infraestructura automaticamente. Usar Java 21 para compilar.
 La prueba de contexto y las integraciones de autenticacion requieren ademas `JWT_SECRET`
 externa de 32 bytes o mas. Las pruebas de `AuthService` usan la misma base aislada y se
 revierten al terminar; las pruebas unitarias de configuracion no necesitan PostgreSQL.
-Las pruebas HTTP del Resource Server registran endpoints **solo en su contexto de prueba**;
-crean y limpian exclusivamente sus propias cuentas en transacciones confirmadas.
+Las pruebas HTTP del Resource Server registran endpoints adicionales **solo en su contexto
+de prueba**; junto con las pruebas REST crean y limpian exclusivamente sus propias cuentas
+en transacciones confirmadas. Las pruebas REST exigen PostgreSQL de pruebas identificado
+por `TestDatabaseGuard`: si no se configura, `verify` falla en vez de omitirlas.
 
 Las pruebas de negocio crean administradores con credenciales aleatorias solo en la base de
 pruebas; no se crean cuentas predeterminadas en la aplicacion. Las pruebas normales se revierten

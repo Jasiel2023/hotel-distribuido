@@ -151,7 +151,7 @@ class JwtResourceServerTests {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.status").value(403))
                 .andExpect(jsonPath("$.error").value("FORBIDDEN"));
-        mvc.perform(get("/api/usuarios/no-existe").header("Authorization", "Bearer " + jwt))
+        mvc.perform(get("/api/usuarios/no-existe/ruta").header("Authorization", "Bearer " + jwt))
                 .andExpect(status().isNotFound());
     }
 
