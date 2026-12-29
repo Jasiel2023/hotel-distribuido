@@ -70,6 +70,10 @@ public class Cuenta {
     }
 
     public void actualizarCorreo(String correo) {
+        this.correo = normalizarCorreo(correo);
+    }
+
+    public static String normalizarCorreo(String correo) {
         if (correo == null || correo.isBlank()) {
             throw new IllegalArgumentException("El correo es obligatorio");
         }
@@ -77,14 +81,18 @@ public class Cuenta {
         if (normalizado.length() > 254 || !normalizado.contains("@")) {
             throw new IllegalArgumentException("El correo es invalido");
         }
-        this.correo = normalizado;
+        return normalizado;
     }
 
     public void actualizarClaveHash(String claveHash) {
-        if (claveHash == null || !FORMATO_BCRYPT.matcher(claveHash).matches()) {
+        if (!tieneFormatoBcrypt(claveHash)) {
             throw new IllegalArgumentException("Se requiere un hash BCrypt valido en formato");
         }
         this.claveHash = claveHash;
+    }
+
+    public static boolean tieneFormatoBcrypt(String valor) {
+        return valor != null && FORMATO_BCRYPT.matcher(valor).matches();
     }
 
     public void cambiarEstado(EstadoCuenta estado) {

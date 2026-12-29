@@ -68,11 +68,15 @@ public class Usuario {
     }
 
     public void actualizarCedula(String cedula) {
+        this.cedula = normalizarCedula(cedula);
+    }
+
+    public static String normalizarCedula(String cedula) {
         String normalizada = cedula == null ? null : cedula.trim();
         if (normalizada != null && normalizada.length() > 30) {
             throw new IllegalArgumentException("La cedula supera la longitud maxima");
         }
-        this.cedula = normalizada == null || normalizada.isEmpty() ? null : normalizada;
+        return normalizada == null || normalizada.isEmpty() ? null : normalizada;
     }
 
     public void cambiarRol(Rol rol) {

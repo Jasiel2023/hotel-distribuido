@@ -1,11 +1,21 @@
 package com.hotel.distribuido.usuario_servicio.repository;
 
 import com.hotel.distribuido.usuario_servicio.model.Cuenta;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 import java.util.UUID;
 
 public interface CuentaRepository extends JpaRepository<Cuenta, UUID> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Cuenta c where c.usuario.id = :usuarioId")
+    Optional<Cuenta> bloquearPorUsuarioId(@Param("usuarioId") UUID usuarioId);
+
     Optional<Cuenta> findByCorreo(String correo);
+
+    boolean existsByCorreo(String correo);
 }
