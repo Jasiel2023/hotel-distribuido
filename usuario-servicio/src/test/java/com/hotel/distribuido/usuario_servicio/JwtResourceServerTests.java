@@ -142,10 +142,10 @@ class JwtResourceServerTests {
     }
 
     @Test
-    void noExponeLoginNiRutasFueraDelAreaPreparada() throws Exception {
+    void loginSinCredencialesYRutasFueraDelAreaPreparadaNoSeExponen() throws Exception {
         String jwt = tokenEmitido();
         mvc.perform(post("/api/auth/login").header("Authorization", "Bearer " + jwt))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isBadRequest());
         mvc.perform(get("/api/no-autorizado").header("Authorization", "Bearer " + jwt))
                 .andExpect(status().isForbidden())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))

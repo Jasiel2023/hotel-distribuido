@@ -31,14 +31,16 @@ public class UsuarioHttpErrors {
     @ExceptionHandler(ReglaNegocioException.class)
     public ResponseEntity<ErrorHttp> negocio(ReglaNegocioException exception, HttpServletRequest request) {
         CodigoError codigo = exception.getError().codigo();
+        boolean login = "/api/auth/login".equals(request.getRequestURI());
         HttpStatus status = switch (codigo) {
-            case NO_AUTORIZADO -> HttpStatus.FORBIDDEN;
+            case NO_AUTORIZADO -> login ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN;
             case NO_ENCONTRADO -> HttpStatus.NOT_FOUND;
             case DATOS_INVALIDOS -> HttpStatus.BAD_REQUEST;
             case CORREO_DUPLICADO, CEDULA_DUPLICADA, CONFLICTO_DE_DATOS,
                     VERSION_DESACTUALIZADA, ULTIMO_ADMINISTRADOR -> HttpStatus.CONFLICT;
         };
-        return respuesta(status, codigo.name(), exception.getError().mensaje(), request);
+        String error = login && codigo == CodigoError.NO_AUTORIZADO ? "UNAUTHORIZED" : codigo.name();
+        return respuesta(status, error, exception.getError().mensaje(), request);
     }
 
     @ExceptionHandler({MethodArgumentNotValidException.class, HandlerMethodValidationException.class,

@@ -19,6 +19,7 @@ import com.hotel.distribuido.usuario_servicio.service.UsuarioService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -67,6 +68,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ContextConfiguration(initializers = TestDatabaseGuard.class)
+@EnabledIfEnvironmentVariable(named = "USUARIO_TEST_DATABASE_URL", matches = "jdbc:postgresql:.*")
 class UsuarioControllerHttpTests {
 
     private static final String BASE = "/api/usuarios";
@@ -382,12 +384,12 @@ class UsuarioControllerHttpTests {
     }
 
     @Test
-    void rutasDesconocidasYLoginPermanecenCerrados() throws Exception {
+    void loginEsPublicoPeroLasRutasNoPreparadasPermanecenCerradas() throws Exception {
         assertError(mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{}")),
                 401, "UNAUTHORIZED", "/api/auth/login");
         assertError(mvc.perform(post("/api/auth/login").header("Authorization", bearer(admin))
                         .contentType(MediaType.APPLICATION_JSON).content("{}")),
-                403, "FORBIDDEN", "/api/auth/login");
+                401, "UNAUTHORIZED", "/api/auth/login");
         assertError(mvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content("{}")),
                 401, "UNAUTHORIZED", BASE);
         assertError(mvc.perform(post("/api/auth/register").header("Authorization", bearer(admin))
